@@ -142,6 +142,7 @@ export async function buildPaperDocx(
     if (includeQuestions && section.title) {
       children.push(new Paragraph({ heading: 'Heading1', children: [new TextRun({ text: section.title, bold: true })] }));
     }
+    let hasQuestion = false;
     for (const question of section.questions) {
       const key = `${question.bankId}:${question.qid}`;
       const record = answerMap.get(key);
@@ -158,7 +159,14 @@ export async function buildPaperDocx(
             stylesheet: DOCX_EXPORT_STYLESHEET,
             onWarning: makeOnWarning(`第 ${question.index} 题题干`),
           });
-          children.push(...content);
+          // 空段落和换行也可能被转成 Word 段落，不能算作一道题。
+          const isBlank = !stem.textContent?.trim() && !stem.querySelector(':not(div, p, span, br)');
+          if (content.length > 0 && !isBlank) {
+            // 在下一题前留白，避免隔开上题的答案或在节末留白。
+            if (hasQuestion) children.push(new Paragraph({ spacing: { before: 0, after: 0 } }));
+            children.push(...content);
+            hasQuestion = true;
+          }
         } else {
           warn(`第 ${question.index} 题未找到题干节点。`);
         }
